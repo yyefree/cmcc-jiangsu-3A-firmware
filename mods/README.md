@@ -51,6 +51,31 @@ adb reboot
 `#key 116   POWER` → `key 116   POWER`（仅此一行，其余 427 行不变）。
 脚本会自动把原文件备份到 `/data/local/tmp/Vendor_0416_Product_0300.kl.bak`，已存在则不覆盖。
 
+## bt-voice-remote/ — 修复蓝牙语音遥控器话筒键
+
+网购公版"智能遥控器"（`0x0416:0x0300`）蓝色话筒键不工作——按了 LED 不亮、语音 App 回"您好像没有说话"。
+根因是 BLE 音频 HAL 按 `/vendor/etc/remote.txt` 的 VID/PID 认设备，而出厂值写的是另一款 `HV402（0x1d5a:0xc081）`。
+
+```bash
+adb push bt-voice-remote/remote.txt bt-voice-remote/libhbgdecode.patched.so bt-voice-remote/apply.sh /data/local/tmp/
+adb shell sh /data/local/tmp/apply.sh      # 备份 + remount + 写配置 + 同步副本 + 打补丁 + 重启 audioserver
+adb shell sh /data/local/tmp/verify.sh     # 可选，逐项核验
+```
+
+| 文件 | 作用 |
+|---|---|
+| `remote.txt` | 修好的主配置（CRLF，179 字节），四项值与出厂不同 |
+| `libhbgdecode.patched.so` | 音频帧首字节 `0x1E`→`0xFC` 补丁版 |
+| `libhbgdecode.stock.so` | 出厂库，回滚用 |
+| `apply.sh` | 一键应用，首次会备份到 `/data/local/tmp/*.stock` |
+| `verify.sh` | 配置值、md5、hidraw 节点、进程、日志一次看全 |
+| `rollback.sh` | 一键回滚 |
+
+重启后配置仍在（`/vendor` 分区持久化），`com.android.cmremote` 由 `BootReceiver` 自动拉起，无需人工干预。
+完整根因、排障速查表、踩坑清单见 [bt-voice-remote/README.md](bt-voice-remote/README.md)。
+
+> 提示：`/data/HBG/remote.txt` 每次开机都会从 `/vendor/etc/` 重拷，只改副本没意义。
+
 ## 彩蛋：遥控器开 ADB
 
 无需脚本，直接在遥控器上按 **上 上 下 下 左 右 左 右 菜单**（KeyCode `19,19,20,20,21,22,21,22,82`）。

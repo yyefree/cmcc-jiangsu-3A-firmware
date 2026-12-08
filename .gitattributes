@@ -1,0 +1,10 @@
+# 设备端脚本必须在盒子上以 LF 运行（CRLF 会导致 sh 报 syntax error）
+*.sh text eol=lf
+# remote.txt 是 Android 侧配置文件，必须保持 CRLF，禁止自动转换
+mods/bt-voice-remote/remote.txt text eol=crlf
+# 二进制
+*.so binary
+*.img binary
+*.img.gz binary
+*.bin binary
+*.raw binary

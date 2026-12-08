@@ -34,7 +34,8 @@
 | **清理 PCDN** | 原厂内置 `systemcore` 看护进程不断拉起 `st_plugin_*` 载荷，将盒子带宽与存储用于 PCDN 挖矿。通过 hosts 屏蔽 32 个控制/分发域名 + 删除 `/system` 与 `/data` 双侧载荷 + 卸载宿主 APK 彻底清除，**重启后复验**无残留 | `/system`、`/data` | [`mods/pcdn/`](mods/pcdn/) |
 | **恢复遥控器电源键** | 原厂在 `Vendor_0416_Product_0300.kl` 第 138 行把 `key 116 POWER` 注释掉了，导致遥控器电源键无响应。取消注释后重启生效 | `/vendor` | [`mods/keylayout/fix-power-key.sh`](mods/keylayout/fix-power-key.sh) |
 | **遥控器彩蛋开 ADB** | 系统内置序列 **上→上→下→下→左→右→左→右→菜单**（`UDUDLRLRM`，KeyCode `19,19,20,20,21,22,21,22,82`），可在无 USB 键盘时打开 ADB。9 键滚动缓冲区匹配，无时间窗限制 | 无（原厂功能） | 遥控器直接按 |
-| 清除讯飞语音组件 | 移除常驻的 `xiriservice`，降低内存与联网占用（副作用：语音键失效） | `/system` | 见 docs |
+| 清除讯飞语音组件 | 移除常驻的 `xiriservice`，降低内存与联网占用。**注意：实测并不影响语音键**——本机语音走 CMCC 插件（`com.android.cmremote`）+ BLE 音频 HAL 路线，与 `xiriservice` 无关 | `/system` | 见 docs |
+| **修复蓝牙语音遥控器话筒键** | 市售公版遥控器 `0x0416:0x0300` 与出厂 `/vendor/etc/remote.txt` 里的 `HV402（0x1d5a:0xc081）` 不匹配，HAL 认不出 → 不开麦、LED 不亮、回"您好像没有说话"。改 VID/PID/按键值 + `libhbgdecode.so` 首字节补丁后即正常，**断电重启复验通过** | `/vendor` | [`mods/bt-voice-remote/`](mods/bt-voice-remote/) |
 | 替换原厂桌面 | `com.bxy.tvlauncher` 会回写 `plugin_task_list` 复活 PCDN 插件，改用 `com.oversea.aslauncher` | `/data` | 见 docs |
 
 > 电源键与彩蛋可以同时使用：电源键短按待机、长按电源菜单；ADB 打开后 `adb connect <IP>:5555` 即可接管。

@@ -24,6 +24,7 @@ AIGC:
 | 3 | 遥控器彩蛋开启 ADB（系统内置序列，非本次新增） | 无（原厂功能） | 无需改动 |
 | 4 | 清除讯飞语音组件（可选，非必需） | `/system` | 有备份目录 |
 | 5 | 替换桌面（禁用并卸载 `com.bxy.tvlauncher`，改用 `com.oversea.aslauncher`） | `/data` | 重装 APK 即可 |
+| 6 | 修复蓝牙语音遥控器蓝色话筒键（改 `remote.txt` 的 VID/PID + 音频库首字节补丁） | `/vendor` | 有备份，脚本回滚 |
 
 ---
 
@@ -204,6 +205,24 @@ cmd package set-home-activity \
 
 ---
 
+## 6. 蓝牙语音遥控器蓝色话筒键（VID/PID 配置）
+
+原厂 `/vendor/etc/remote.txt` 是按 `HV402（0x1d5a:0xc081）` 遥控器写的；市售公版"智能遥控器"
+`CMCC_Voice_Remote（0x0416:0x0300）` 对不上，BLE 音频 HAL 认不出 → 不下开麦指令 →
+LED 不亮、麦克风不开、语音 App 回"您好像没有说话"。
+
+改动两项（均需 `/vendor` remount 为可写）：
+
+| 文件 | 改动 |
+|---|---|
+| `/vendor/etc/remote.txt` | `VENDOR_ID:0x0416`、`PRODUCT_ID:0x0300`、`AUDIOKEY_REPORTID:0x01`、`AUDIOKEY_VALUE:0x003E`（其余六行不变，保持 CRLF），并 `cp -f` 到 `/data/HBG/remote.txt` |
+| `/vendor/lib/libhbgdecode.so` | 音频帧首字节判断 `0x1E` → `0xFC`（md5 变为 `3826e812…`） |
+
+改完 `killall audioserver` 让 HAL 重读配置。完整排障过程、踩坑清单与已证伪路线见
+[mods/bt-voice-remote/README.md](../mods/bt-voice-remote/README.md)。
+
+---
+
 ## 回退策略
 
 | 改动 | 回退方式 |
@@ -213,4 +232,5 @@ cmd package set-home-activity \
 | 电源键 | `cp /data/local/tmp/Vendor_0416_Product_0300.kl.bak` 回 `/vendor/usr/keylayout/` |
 | 讯飞组件 | 从 `/data/local/tmp/ifly_backup` 拷回原路径并 `chmod` / `restorecon` |
 | 桌面 | `adb install` 原厂 launcher APK，`cmd package set-home-activity` 指回 |
+| 语音遥控器 | `sh mods/bt-voice-remote/rollback.sh`（拷回 `/data/local/tmp/remote.txt.stock` 与 `libhbgdecode.stock.so`） |
 *（内容由AI生成，仅供参考）*
