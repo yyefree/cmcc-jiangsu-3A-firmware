@@ -33,7 +33,9 @@
 ```
 遥控器蓝色话筒键（kernel scan code 63）
    └─ HID Report 0x01 键盘报文 01 00 00 3E ...  →  keylayout 映射为 HEADSETHOOK(79)
-        └─ 拉起 com.android.cmremote / VoiceAssistService（把话音递给夏杰 com.peasun.aispeech）
+        └─ 常驻进程 xirisvc2.5.0.11258（xiriservice_All）读 /dev/hidraw0，
+           把按键转成 asr.aimic.voice.keydown / keyup 投给夏杰 com.peasun.aispeech
+             └─ 拉起 com.android.cmremote / VoiceAssistService（把话音递给 com.peasun.aispeech）
              └─ 开麦指令由 HAL 内部下发（不是主机通过 HID 输出发的）
                   └─ 遥控器开始推 Report 0xFC 音频帧（20 字节/包，每帧拆 3 包）
                        └─ android.hardware.audio@2.0-service（TAG: BLEAudioDrive_HV402 / audio_so_hv_306）
@@ -79,6 +81,9 @@ HAL 的 `hidraw_read_task` 只认首字节 `0x1E`，本遥控器的音频帧首�
 - 键值映射 `/vendor/usr/keylayout/Vendor_0416_Product_0300.kl` 里 `key 63 HEADSETHOOK` —— 本就是对的。
 - `com.android.cmremote` 的 `VoiceAssistService`、`BootReceiver` —— 本就正常，开机自动起。
 - 插件里的 `libmycodec.so`（讯飞 ICO 编解码器）—— 保持原样。
+- **`xiriservice`（`xiriservice_All` + `xiriservice.rc` + `libiflyblesvc_xiri_d.so` + `libxdriver_xiri_d.so`）—— 绝对不能删、不能停**。
+  它是把 hidraw 上的话筒键转成 `asr.aimic.voice.keydown/keyup` 的那一环，删掉后按键只会在框架层空转，
+  LED 不亮、麦克风不开、语音 App 回"您好像没有说话"。完整教训见第十四节。
 
 ## 五、操作步骤
 
@@ -153,6 +158,7 @@ adb logcat -s AsrRecogService:* AIMicService:*
 
 | 现象 | 先查什么 |
 |---|---|
+| 按话筒键 LED 完全不亮，且日志里没有 `receive aimic action msg:asr.aimic.voice.keydown` | **先查 `xirisvc` 是否在跑**：`ps -A \| grep xirisvc`。不在 → `setprop ctl.start xiriservice`，并把 `/system/etc/init/xiriservice.rc` 改回原名（否则重启不启动）；仍是 `.rc.off` 就说明被停用过 |
 | 按话筒键 LED 完全不亮 | ① `ls -l /dev/hidraw*` 有没有节点（没有就按任意键唤醒遥控器）；② 节点如果是 `-rw-…` 普通文件而不是 `c` 字符设备，见下方"坑 1"；③ 配置四项值是否被重启打回出厂 |
 | LED 亮，但回"您好像没有说话" | ① `logcat` 有没有 `config vendor : 0x416`；没有 → 配置没被读到，`killall audioserver`；② 有 → 查 `libhbgdecode.so` md5 是否被还原成出厂 |
 | 日志只有 `HBG remote is active!` + `vendor: 0x…`，没有 `product` | 卡在 VID 比对，说明 PID 那行不对（或 CRLF 丢失导致整行解析失败） |
@@ -180,7 +186,8 @@ adb logcat -s AsrRecogService:* AIMicService:*
 - `libmycodec` 的 `initCodec(16000)` —— 参数是位标志，`16000` 解出来全是 false；传 `3`（bit0 解码 + bit1 编码）才成功。
 - 用 48 / 32 / 64 字节帧长喂 ICO —— 只有 40 字节（16+16+8，来自 `FC` 报文 part0/part1/part2）能解。
 - 对 `xirisvc2.5.0.11258` 做 strace 附加 —— 日志只有十几字节，拿不到有用信息。
-- 恢复讯飞 `xiriservice_All` / `libiflyblesvc_xiri_d.so` —— 本机走的是 CMCC 插件 + HAL 路线，两套并存无用。
+- ~~恢复讯飞 `xiriservice_All` / `libiflyblesvc_xiri_d.so` 无用~~ —— **这条结论是错的，已推翻**。
+  实测：`xiriservice` 是话筒键必需件，停掉后按键彻底哑掉；恢复后即正常。详见第十四节。
 
 ## 十一、回滚
 
@@ -202,6 +209,7 @@ adb shell sh /data/local/tmp/btvoice_rollback.sh
 | `libhbgdecode.patched.so` | 首字节 `0x1E`→`0xFC` 补丁版 | `3826e81250faa877ed6c07977abd26d5` |
 | `apply.sh` | 一键应用（含备份） | — |
 | `precheck.sh` | 换盒子前的预检（判断能不能照搬） | — |
+| `restore-xiriservice.sh` | 误停讯飞后一键救回 | — |
 | `verify.sh` | 一键核验 | — |
 | `rollback.sh` | 一键回滚 | — |
 
@@ -229,5 +237,80 @@ adb shell sh /data/local/tmp/precheck.sh
 
 **最稳的做法**：新盒子上先只推 `remote.txt`（不动库），`killall audioserver` 后测试；
 若 LED 亮但不出字，再考虑补丁。反过来（先推库不改配置）不解决问题。
+
+## 十四、xiriservice 到底是什么（一次误判的完整复盘）
+
+### 结论先说
+
+`xiriservice`（进程 `xirisvc2.5.0.11258`）**是话筒键的必需件，不是可以清理的累赘**。
+它在整条链路里干的是"转发员"的活：读 `/dev/hidraw0` 上的键盘报文 → 转成
+`asr.aimic.voice.keydown` / `asr.aimic.voice.keyup` → 投给 `com.peasun.aispeech`。
+
+少了它，按键只会在框架层空转：`WindowManager interceptKeyTi keyCode=79` 一路累积，
+随后 `MediaSessionService` 去发 `android.speech.action.WEB_SEARCH`，而本机
+`cmd package resolve-activity -a android.intent.action.WEB_SEARCH` 返回 `No activity found`，
+于是 LED 不亮、麦克风不开、语音窗口不弹。
+
+### 当初为什么会误判
+
+它的常驻日志噪音很大，反复打印：
+
+```
+XIRI_driver: server connect... / read server name error.
+now 1796750903 from 1796750819, duration 84
+```
+
+看起来像在空转，加上它和 BLE 音频 HAL 同时持有 `/dev/hidraw0`，就被判成"冗余进程、清掉省内存"。
+实际上 `duration` 那行是它在**计算按键按住时长** —— 正是它在工作的证据。
+
+### 停用后怎么救回来
+
+停用方式（当时执行过，**不建议**）：
+
+```bash
+mv /system/etc/init/xiriservice.rc /system/etc/init/xiriservice.rc.off
+setprop ctl.stop xiriservice
+```
+
+注意：单纯 `kill <pid>` 没用，init 会立刻重启它；而只改 rc 文件名对已加载的 init 定义无效，
+必须配合 `ctl.stop` 才真正停住。
+
+救回（已在本机验证）：
+
+```bash
+mount -o rw,remount /system
+mv /system/etc/init/xiriservice.rc.off /system/etc/init/xiriservice.rc   # 恢复开机自启
+sync; mount -o ro,remount /system
+setprop ctl.start xiriservice                                            # 立即拉起当前这次
+ps -A | grep xirisvc                                                     # 应看到 xirisvc2.5.0.11258
+```
+
+### 实测对照表（同一台盒子，同一天）
+
+| 时间 | `com.iflytek.bt.auto` | `xirisvc` | 按话筒键结果 |
+|---|---|---|---|
+| 01:28 / 01:29 | 活（随后自杀） | 活 | ✅ `Final Recognize Result:播放音乐` |
+| 01:45 / 01:49 | 死 | **被停掉** | ❌ 全哑，LED 不亮，无 keydown 广播 |
+| 01:51 | 活（关开蓝牙拉起） | 活 | ✅ `Final Recognize Result:今天天气怎么样` |
+| 01:53 | 死 | 活 | ✅ 开麦、LED 亮（未说话 → `no voice detect!!`） |
+| 01:55 | 死 | 活 | ✅ `Final Recognize Result:今天天气怎么样` |
+
+结论：**必需件是 `xirisvc`；`com.iflytek.bt.auto` 可有可无。**
+
+### `com.iflytek.bt.auto` 是什么（可忽略，但也别删）
+
+`/system/app/BtAutoConn_release_9.0_V1.0_19_20210827_chinamobile/`，只有 `BootStartReceiver`
+（监听 `BOOT_COMPLETED` 与 `android.bluetooth.adapter.action.STATE_CHANGED`），用一次就
+`System.exit(0)`。它还会尝试拉 `com.iflytek.xiri/.guide.bluetoothmatch.BtMatchServer`，
+而 `com.iflytek.xiri` 本机从未安装，所以打印 `not found` 后退出——这是原设计缺件，不影响使用。
+
+它的实际用途只是"蓝牙状态变化时补一次唤醒动作"。按键长期不灵时，可用它做救急：
+
+```bash
+svc bluetooth disable; sleep 3; svc bluetooth enable
+```
+
+之后约 12 秒会看到 `Start proc ...:com.iflytek.bt.auto for broadcast .BootStartReceiver`。
+但如上表 01:53 / 01:55 所示，它不在也能正常识别，所以**不需要给它装看门狗**。
 
 *（内容由AI生成，仅供参考）*

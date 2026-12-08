@@ -70,12 +70,16 @@ adb shell sh /data/local/tmp/verify.sh     # 可选，逐项核验
 | `apply.sh` | 一键应用，首次会备份到 `/data/local/tmp/*.stock` |
 | `precheck.sh` | 换到别的盒子前先跑，判断能否照搬、该改哪几项 |
 | `verify.sh` | 配置值、md5、hidraw 节点、进程、日志一次看全 |
+| `restore-xiriservice.sh` | 误停 `xiriservice` 后一键救回（rc 改名 + 拉起 + 自检） |
 | `rollback.sh` | 一键回滚 |
 
 重启后配置仍在（`/vendor` 分区持久化），`com.android.cmremote` 由 `BootReceiver` 自动拉起，无需人工干预。
 完整根因、排障速查表、踩坑清单见 [bt-voice-remote/README.md](bt-voice-remote/README.md)。
 
-> 提示：`/data/HBG/remote.txt` 每次开机都会从 `/vendor/etc/` 重拷，只改副本没意义。
+> 提示一：`/data/HBG/remote.txt` 每次开机都会从 `/vendor/etc/` 重拷，只改副本没意义。
+>
+> **提示二：`xiriservice` 不能删、不能停**。它是把话筒键转成 `asr.aimic.voice.keydown` 的转发员，
+> 停掉后话筒键立刻全哑（LED 不亮、回"您好像没有说话"）。误停请跑 `restore-xiriservice.sh`。
 
 ## 彩蛋：遥控器开 ADB
 

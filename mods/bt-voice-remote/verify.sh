@@ -35,3 +35,10 @@ logcat -d -v brief | grep -E 'config vendor|config product|config report_id|conf
 echo ""
 echo "===== 8. 最近一次识别结果 ====="
 logcat -d -v brief | grep -E 'Final Recognize Result|AIMicService onStartCommand' | tail -5
+
+echo ""
+echo "===== 9. xiriservice（话筒键转发员，必须在跑）====="
+ls -l /system/etc/init/xiriservice.rc 2>/dev/null || ls -l /system/etc/init/xiriservice.rc.off 2>/dev/null || echo "!! rc 文件丢失"
+getprop init.svc.xiriservice
+ps -A | grep xirisvc | grep -v grep || echo "!! xirisvc 未运行：setprop ctl.start xiriservice"
+echo "期望：init.svc.xiriservice = running，rc 文件名为 xiriservice.rc（不是 .off）"

@@ -22,7 +22,7 @@ AIGC:
 | 1 | 清理 PCDN 挖矿组件（域名屏蔽 + 载荷删除 + 宿主 APK 卸载） | `/system`、`/data` | 需回写 `system.img` + `wipe data` |
 | 2 | 恢复遥控器电源键（解锁 vendor keylayout 中被注释的 `KEY_POWER`） | `/vendor` | 有 `.bak` 备份，单行还原 |
 | 3 | 遥控器彩蛋开启 ADB（系统内置序列，非本次新增） | 无（原厂功能） | 无需改动 |
-| 4 | 清除讯飞语音组件（可选，非必需） | `/system` | 有备份目录 |
+| 4 | ~~清除讯飞语音组件~~ **不要执行**：`xiriservice` 是话筒键转发员，删了语音键就废 | `/system` | 有备份目录，但没必要动 |
 | 5 | 替换桌面（禁用并卸载 `com.bxy.tvlauncher`，改用 `com.oversea.aslauncher`） | `/data` | 重装 APK 即可 |
 | 6 | 修复蓝牙语音遥控器蓝色话筒键（改 `remote.txt` 的 VID/PID + 音频库首字节补丁） | `/vendor` | 有备份，脚本回滚 |
 
@@ -171,20 +171,35 @@ adb shell "mount -o ro,remount /vendor"
 
 ---
 
-## 4. 清除讯飞语音组件（可选）
+## 4. 关于讯飞语音组件：不要删（原条目已作废）
 
-原厂 `xiriservice` 会常驻监听语音唤醒，占用内存且持续联网。不刷机的场景下可移除：
+> **2026-12-09 更正**：本条原写作"可选清理、不影响语音键"，实测证明**结论完全相反**。
+> `xiriservice`（`xirisvc2.5.0.11258`）是把遥控器话筒键转成 `asr.aimic.voice.keydown/keyup`
+> 投给 `com.peasun.aispeech` 的转发员；删掉或停掉它，蓝色话筒键立刻失效：LED 不亮、
+> 麦克风不开、语音窗口不弹、日志只在框架层空转 `keyCode=79` 并落到无人接单的 `WEB_SEARCH`。
+> 详细证据链见 [`../mods/bt-voice-remote/README.md`](../mods/bt-voice-remote/README.md) 第十四节。
 
-- 备份目录：`/data/local/tmp/ifly_backup`
-- 删除文件：
-  - `/system/bin/xiriservice_All`
-  - `/system/lib/libiflyblesvc_xiri_d.so`
-  - `/system/lib/libxdriver_xiri_d.so`
-  - `/system/etc/init/xiriservice.rc`
-  - `/system/app/BtAutoConn_release_9.0_V1.0_19_20210827_chinamobile/...apk`
-- 进程处理：`stop xiriservice` + `killall xiriservice_All` + `killall svciflybl`
+因此本机**保留**以下四个文件，且保持开机自启：
 
-> 副作用：语音遥控的语音键失效，遥控器其余按键正常。`xiriservice.rc` 由开机属性触发启动，删掉 rc 后不会再拉起。
+- `/system/bin/xiriservice_All`
+- `/system/lib/libiflyblesvc_xiri_d.so`
+- `/system/lib/libxdriver_xiri_d.so`
+- `/system/etc/init/xiriservice.rc`（文件名必须就是 `xiriservice.rc`，**不要**改成 `.off`）
+
+`/data/local/tmp/ifly_backup` 里的那一份备份仅作留档，不再需要用于"清理"。
+
+若已被误停，救回方式：
+
+```bash
+mount -o rw,remount /system
+mv /system/etc/init/xiriservice.rc.off /system/etc/init/xiriservice.rc
+sync; mount -o ro,remount /system
+setprop ctl.start xiriservice
+ps -A | grep xirisvc     # 应见 xirisvc2.5.0.11258 与子进程 svciflybl
+```
+
+> 附注：`com.iflytek.bt.auto`（BtAutoConn）可有可无，实测它不在跑时话筒键仍能出字；
+> 它用后 `System.exit(0)`、且尝试拉起本机从未安装的 `com.iflytek.xiri`，属于原厂缺件。
 
 ---
 
