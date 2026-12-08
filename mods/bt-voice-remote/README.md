@@ -201,7 +201,33 @@ adb shell sh /data/local/tmp/btvoice_rollback.sh
 | `libhbgdecode.stock.so` | 出厂库，回滚用 | `a7faf0982963a0c5d78d9ffa691341ec` |
 | `libhbgdecode.patched.so` | 首字节 `0x1E`→`0xFC` 补丁版 | `3826e81250faa877ed6c07977abd26d5` |
 | `apply.sh` | 一键应用（含备份） | — |
+| `precheck.sh` | 换盒子前的预检（判断能不能照搬） | — |
 | `verify.sh` | 一键核验 | — |
 | `rollback.sh` | 一键回滚 | — |
+
+## 十三、移植到另一台盒子能不能直接用
+
+结论：**同一机型 + 同一固件版本 + 同一款遥控器 → 可以整包照搬；三项里任意一项变了，就要按下面分档处理。**
+
+| 变的是什么 | 能不能照搬 | 要改什么 |
+|---|---|---|
+| 只有盒子序列号不同，机型/固件/遥控器全同 | ✅ 整套直接用 | 什么都不用改 |
+| 遥控器换了（VID/PID 不同） | ⚠️ 只改配置 | `remote.txt` 四项按新遥控器改：VID/PID 取自 `/sys/class/hidraw/hidraw*/device/uevent` 的 `HID_ID`；`AUDIOKEY_VALUE` 取话筒键按下时键盘报告的第 4~5 字节；`AUDIOKEY_REPORTID` 通常仍是 `0x01`。**补丁库不要盲目推**，见下条 |
+| 遥控器换了且音频帧首字节不是 `0xFC` | ⚠️ 补丁要重打 | 补丁是为"本遥控器音频报告 ID = 0xFC"而打的；新遥控器若是 `0x1E` 则**不需要**补丁，若是别的值就按同法改 1 字节。判据：抓一份 raw，看音频帧首字节 |
+| 固件版本不同（`libhbgdecode.so` md5 不是 `a7faf098…`） | ❌ 禁止直接推补丁 | 偏移可能不同，推错会让音频 HAL 崩。必须先 `md5sum` 比对本仓库 `libhbgdecode.stock.so`，一致才敢推 |
+| 根本不是 HV402 方案（没有 `libhbgdecode.so`） | ❌ 本修复无效 | 那类盒子走讯飞 `xiriservice` 路线，属于另一套问题 |
+
+换盒子前先跑预检，一段输出就能判定属于哪一档：
+
+```bash
+adb push precheck.sh /data/local/tmp/
+adb shell sh /data/local/tmp/precheck.sh
+```
+
+预检会打印：机型/固件指纹、是否 HV402 方案、当前 `remote.txt` 十个键值、遥控器真实 `HID_ID`、
+`libhbgdecode.so` 现状 md5、语音链路组件、hidraw 节点状态。
+
+**最稳的做法**：新盒子上先只推 `remote.txt`（不动库），`killall audioserver` 后测试；
+若 LED 亮但不出字，再考虑补丁。反过来（先推库不改配置）不解决问题。
 
 *（内容由AI生成，仅供参考）*

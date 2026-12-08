@@ -68,6 +68,7 @@ adb shell sh /data/local/tmp/verify.sh     # 可选，逐项核验
 | `libhbgdecode.patched.so` | 音频帧首字节 `0x1E`→`0xFC` 补丁版 |
 | `libhbgdecode.stock.so` | 出厂库，回滚用 |
 | `apply.sh` | 一键应用，首次会备份到 `/data/local/tmp/*.stock` |
+| `precheck.sh` | 换到别的盒子前先跑，判断能否照搬、该改哪几项 |
 | `verify.sh` | 配置值、md5、hidraw 节点、进程、日志一次看全 |
 | `rollback.sh` | 一键回滚 |
 
