@@ -36,6 +36,7 @@
 | **遥控器彩蛋开 ADB** | 系统内置序列 **上→上→下→下→左→右→左→右→菜单**（`UDUDLRLRM`，KeyCode `19,19,20,20,21,22,21,22,82`），可在无 USB 键盘时打开 ADB。9 键滚动缓冲区匹配，无时间窗限制 | 无（原厂功能） | 遥控器直接按 |
 | ~~清除讯飞语音组件~~ | **已推翻，不要执行**。`xiriservice` 是把话筒键转成 `asr.aimic.voice.keydown` 的转发员，删掉后语音键彻底失效（LED 不亮、麦克风不开）。实测对照见 [`mods/bt-voice-remote/README.md`](mods/bt-voice-remote/README.md) 第十四节 | — | 不要动 |
 | **修复蓝牙语音遥控器话筒键** | 市售公版遥控器 `0x0416:0x0300` 与出厂 `/vendor/etc/remote.txt` 里的 `HV402（0x1d5a:0xc081）` 不匹配，HAL 认不出 → 不开麦、LED 不亮、回"您好像没有说话"。改 VID/PID/按键值 + `libhbgdecode.so` 首字节补丁后即正常，**断电重启复验通过** | `/vendor` | [`mods/bt-voice-remote/`](mods/bt-voice-remote/) |
+| **保留语音助手 APK** | 话筒键的第二半：`com.android.cmremote` 把按键转成 `asr.aimic.voice.keydown` 投给夏杰语音。**卸载或冻结它，话筒键立刻全哑且无报错**（框架只会去发无人接单的 `WEB_SEARCH`）。仓库内保存了原版 APK 与一键重装脚本 | `/data` | [`mods/voice-assistant-app/`](mods/voice-assistant-app/) |
 | 替换原厂桌面 | `com.bxy.tvlauncher` 会回写 `plugin_task_list` 复活 PCDN 插件，改用 `com.oversea.aslauncher` | `/data` | 见 docs |
 
 > 电源键与彩蛋可以同时使用：电源键短按待机、长按电源菜单；ADB 打开后 `adb connect <IP>:5555` 即可接管。

@@ -81,6 +81,26 @@ adb shell sh /data/local/tmp/verify.sh     # 可选，逐项核验
 > **提示二：`xiriservice` 不能删、不能停**。它是把话筒键转成 `asr.aimic.voice.keydown` 的转发员，
 > 停掉后话筒键立刻全哑（LED 不亮、回"您好像没有说话"）。误停请跑 `restore-xiriservice.sh`。
 
+## voice-assistant-app/ — 语音助手 APK（`com.android.cmremote`）
+
+话筒键到语音引擎之间**唯一的转发员**，**卸载/冻结即话筒键全哑**，且没有任何报错。
+它把按键转成 `Intent{ act=asr.aimic.action, extra=asr.aimic.voice.keydown }` 投给
+`com.peasun.aispeech/.aimic.AIMicService`（注意 action 是放在 Bundle 里的 extra，不是 `Intent.setAction()`）。
+
+```bash
+sh voice-assistant-app/install.sh 192.168.1.2    # 装 + 拉起 + 提示重启
+adb reboot                                       # 必须重启，靠 BootReceiver 初始化蓝牙事件
+adb push voice-assistant-app/verify.sh /data/local/tmp/ && adb shell sh /data/local/tmp/verify.sh
+```
+
+| 文件 | 作用 |
+|---|---|
+| `cmremote-1.0.0.2.apk` | 原版 APK（2566402 字节，包名 `com.android.cmremote`），唯一备份 |
+| `install.sh` | PC 侧一键重装 |
+| `verify.sh` | 盒子上核验包/服务/进程/权限/识别实绩 + 手动投递测试 |
+
+详见 [voice-assistant-app/README.md](voice-assistant-app/README.md)。
+
 ## 彩蛋：遥控器开 ADB
 
 无需脚本，直接在遥控器上按 **上 上 下 下 左 右 左 右 菜单**（KeyCode `19,19,20,20,21,22,21,22,82`）。

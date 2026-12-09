@@ -25,6 +25,7 @@ AIGC:
 | 4 | ~~清除讯飞语音组件~~ **不要执行**：`xiriservice` 是话筒键转发员，删了语音键就废 | `/system` | 有备份目录，但没必要动 |
 | 5 | 替换桌面（禁用并卸载 `com.bxy.tvlauncher`，改用 `com.oversea.aslauncher`） | `/data` | 重装 APK 即可 |
 | 6 | 修复蓝牙语音遥控器蓝色话筒键（改 `remote.txt` 的 VID/PID + 音频库首字节补丁） | `/vendor` | 有备份，脚本回滚 |
+| 7 | 保留语音助手 APK `com.android.cmremote`（话筒键转发员，卸载即失效） | `/data` | 仓库内保存原版 APK |
 
 ---
 
